@@ -13,7 +13,7 @@ enum Constants {
     enum AppInfo {
         static let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
         static let repo = URL(string: "https://github.com/jaydenk/Jukebox")!
-        static let website = URL(string: "https://jaysce.dev/projects/jukebox")!
+        static let website = URL(string: "https://apps.jaydenkerr.net/jukebox/")!
     }
     
     enum StatusBar {

@@ -21,7 +21,7 @@ Jukebox checks for updates automatically via Sparkle.
   <img src="Images/DarkModeScreenshot.png" width="400">
 </p>
 
-The app shows the currently playing song in the menu bar with an animated playback indicator and a progress line showing elapsed time. Clicking the menu bar item will present a window displaying details of the current track. Hovering over the album art gives you controls.
+The app shows the currently playing song in the menu bar with an animated playback indicator and a progress line showing elapsed time. Clicking the menu bar item will present a window displaying details of the current track. Hovering over the album art gives you controls. Drag the scrub bar under the track details to seek.
 
 You can also pin the now playing view as a floating window that stays visible while you work, with an optional always-on-top mode.
 
@@ -35,13 +35,18 @@ Clicking the button next to the connect option gives you the prompt to connect t
 
 ## Changelog
 
-### Unreleased
+### v1.4.0
 
-- **Popover closes on a second click** — on macOS 27 the now playing popover could stay open: clicking the menu bar item again, or clicking anywhere else, did nothing until a neighbouring menu bar item was opened. Jukebox now ends the session itself when you click outside the popover
+- **Scrub bar in the popover** — the now playing popover has a scrub bar between the elapsed time and the track length. Drag it, or click anywhere along it, to seek
+- **Popover closes on a second click** — on macOS 27 the popover could stay open: clicking the menu bar item again, or clicking anywhere else, did nothing until a neighbouring menu bar item was opened. Jukebox now ends the session itself when you click outside the popover, and right-clicking the item closes the popover before the menu opens
+- **Popover and floating window take focus on macOS 27** — macOS 27 was refusing the request to make Jukebox the active app when the popover or floating window opened
+- **Title shown at launch** — when Jukebox started while music was already playing, the menu bar item showed only its icon until the next track change
 - **"Play something" while music is playing** — Jukebox could occasionally decide the music app had quit at the moment playback was paused or resumed, and show the empty state until the next track change. It now keeps track of the music app's process instead of re-checking the list of running apps
 - **Smooth scrub bar after pinning** — pinning from the open popover left the floating window's scrub bar updating once a second instead of ten times a second
 - **Less work while paused** — the playhead is no longer polled ten times a second while playback is paused; the once-a-second menu bar update still picks up a seek made in the music app
-- **Quitting the music app** — Jukebox no longer asks the music app for its playhead position as it shuts down, a likely cause of Spotify occasionally reopening itself a few seconds after being quit
+- **Quitting the music app** — Jukebox no longer sends requests to the music app as it shuts down (the playhead query, and the Apple Music artwork retries), a likely cause of Spotify occasionally reopening itself a few seconds after being quit
+- **Corner resize polish** — resizing no longer jumps when you drag across the diagonal; the window stops growing at the edge of the screen instead of sliding under the menu bar; a click on the very tip of a corner no longer falls through to the window behind; the grip and controls hide if you let go outside the window; and a resize can no longer get stuck if the mouse-up is lost
+- **Website link** — the Preferences link now goes to the Jukebox page at apps.jaydenkerr.net
 
 ### v1.3.6
 

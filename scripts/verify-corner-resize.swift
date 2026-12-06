@@ -49,6 +49,37 @@ struct VerifyCornerResize {
             expect(r == start, "zero delta at \(corner) leaves the frame unchanged, got \(r)")
         }
 
+        // M1: dragging across the diagonal (one axis outward, the other inward) must not
+        // jump. Opposing movements cancel, so the size passes smoothly through "no change".
+        let before = frame(.bottomRight, 50, 49)     // dx outward 50, dy 49 up = inward 49
+        let after = frame(.bottomRight, 50, 51)      // inward now slightly larger
+        expect(abs(before.width - after.width) <= 2,
+               "crossing the diagonal changes the size by at most the pointer movement, got \(before.width) -> \(after.width)")
+        expect(frame(.bottomRight, 50, 50) == start, "equal outward and inward movement cancels, got \(frame(.bottomRight, 50, 50))")
+        r = frame(.bottomRight, 30, -20)
+        expect(r.width == 270, "both axes outward: the larger one drives the size, got \(r)")
+
+        // M4: growth is limited to the given bounds (the screen's visible frame), keeping
+        // the opposite corner fixed.
+        func bounded(_ corner: WindowCorner, _ dx: CGFloat, _ dy: CGFloat, _ b: CGRect, from s: CGRect = start) -> CGRect {
+            CornerResize.frame(start: s, corner: corner, delta: CGVector(dx: dx, dy: dy),
+                               minSide: 200, maxSide: 360, within: b)
+        }
+        let screen = CGRect(x: 0, y: 0, width: 1000, height: 400)   // top edge at y = 400
+        r = bounded(.topRight, 200, 200, screen)
+        expect(r == CGRect(x: 100, y: 100, width: 300, height: 300),
+               "topRight growth stops at the top of the bounds, got \(r)")
+        r = bounded(.bottomLeft, -200, -200, screen)
+        expect(r == CGRect(x: 0, y: 0, width: 340, height: 340),
+               "bottomLeft growth stops at the left/bottom of the bounds, got \(r)")
+        r = bounded(.bottomRight, -100, 100, screen)
+        expect(r == CGRect(x: 100, y: 140, width: 200, height: 200), "bounds do not affect shrinking, got \(r)")
+        let overhang = CGRect(x: 100, y: 200, width: 240, height: 240)   // already 40 pt past the top
+        r = bounded(.topRight, 0, 0, screen, from: overhang)
+        expect(r == overhang, "a window already past the bounds is not shrunk by a zero drag, got \(r)")
+        r = bounded(.topRight, 80, 80, screen, from: overhang)
+        expect(r == overhang, "a window already past the bounds cannot grow further, got \(r)")
+
         // corner(near:in:within:) — SwiftUI view coordinates (origin top-left, y down).
         let size = CGSize(width: 240, height: 240)
         func near(_ x: CGFloat, _ y: CGFloat, in s: CGSize = size) -> WindowCorner? {

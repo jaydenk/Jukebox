@@ -100,7 +100,7 @@ struct PreferencesView: View {
                 Button {
                     NSWorkspace.shared.open(Constants.AppInfo.website)
                 } label: {
-                    Text("Original Website").font(.system(size: 12))
+                    Text("Website").font(.system(size: 12))
                 }
                 .buttonStyle(LinkButtonStyle())
             }

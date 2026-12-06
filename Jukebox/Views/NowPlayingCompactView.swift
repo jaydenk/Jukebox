@@ -94,7 +94,13 @@ struct NowPlayingCompactView: View {
                 CornerResizeGrip(
                     corner: corner,
                     isVisible: nearCorner == corner || activeCorner == corner,
-                    onTrackingChanged: { tracking in activeCorner = tracking ? corner : nil }
+                    onTrackingChanged: { tracking in activeCorner = tracking ? corner : nil },
+                    onReleasedOutside: {
+                        withAnimation(.easeOut(duration: 0.4)) {
+                            nearCorner = nil
+                            isShowingPlaybackControls = false
+                        }
+                    }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner.alignment)
             }
@@ -237,6 +243,9 @@ struct ScrubBar: View {
     let fraction: Double             // 0...1 current playback fraction
     let onScrub: (Double) -> Void    // continuous drag updates
     let onCommit: (Double) -> Void   // final value on release
+    /// Height of the area that accepts the drag. The bar itself stays 6 pt and is centred
+    /// in it; a taller area makes the bar easier to grab where there is room around it.
+    var hitHeight: CGFloat = 6
 
     var body: some View {
         GeometryReader { geo in
@@ -247,6 +256,8 @@ struct ScrubBar: View {
                     .fill(Color.primary.opacity(0.9))
                     .frame(width: min(max(fraction, 0), 1) * width)
             }
+            .frame(height: 6)
+            .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -260,6 +271,6 @@ struct ScrubBar: View {
                     }
             )
         }
-        .frame(height: 6)
+        .frame(height: max(hitHeight, 6))
     }
 }

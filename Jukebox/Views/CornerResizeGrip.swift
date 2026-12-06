@@ -14,6 +14,10 @@ struct CornerResizeGrip: View {
     let corner: WindowCorner
     let isVisible: Bool
     let onTrackingChanged: (Bool) -> Void
+    /// Called when a resize ends with the pointer outside the window. The view gets no
+    /// hover-exit for that (the tracking loop consumed the events), so it must clear its
+    /// own hover state.
+    let onReleasedOutside: () -> Void
 
     var body: some View {
         ZStack {
@@ -23,7 +27,8 @@ struct CornerResizeGrip: View {
                 .shadow(color: .black.opacity(0.35), radius: 2)
                 .opacity(isVisible ? 1 : 0)
                 .allowsHitTesting(false)
-            CornerGrabArea(corner: corner, onTrackingChanged: onTrackingChanged)
+            CornerGrabArea(corner: corner, onTrackingChanged: onTrackingChanged,
+                           onReleasedOutside: onReleasedOutside)
         }
         .frame(width: Constants.NowPlaying.gripHitSize, height: Constants.NowPlaying.gripHitSize)
     }
@@ -59,22 +64,24 @@ private struct CornerGripArc: Shape {
 private struct CornerGrabArea: NSViewRepresentable {
     let corner: WindowCorner
     let onTrackingChanged: (Bool) -> Void
+    let onReleasedOutside: () -> Void
 
     func makeNSView(context: Context) -> GrabView {
         let view = GrabView()
-        view.corner = corner
-        view.onTrackingChanged = onTrackingChanged
+        updateNSView(view, context: context)
         return view
     }
 
     func updateNSView(_ view: GrabView, context: Context) {
         view.corner = corner
         view.onTrackingChanged = onTrackingChanged
+        view.onReleasedOutside = onReleasedOutside
     }
 
     final class GrabView: NSView {
         var corner: WindowCorner = .bottomRight
         var onTrackingChanged: ((Bool) -> Void)?
+        var onReleasedOutside: (() -> Void)?
 
         // Resizing works on the first click even when Jukebox isn't the active app.
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -88,6 +95,7 @@ private struct CornerGrabArea: NSViewRepresentable {
             onTrackingChanged?(true)
             window.trackCornerResize(from: corner, with: event)
             onTrackingChanged?(false)
+            if !window.frame.contains(NSEvent.mouseLocation) { onReleasedOutside?() }
         }
 
         // A cursor-update tracking area (rather than cursor rects, which only apply in

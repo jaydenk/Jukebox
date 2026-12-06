@@ -269,6 +269,12 @@ class ContentViewModel: ObservableObject {
                 var count = 0
                 var waitForData: (() -> Void)!
                 waitForData = {
+                    // Stop if Music has quit (or the connected app changed) since the last
+                    // attempt: an Apple event sent to an app that is not running launches it.
+                    guard self.isRunning, self.connectedApp == .appleMusic else {
+                        Log.artwork.debug("attempt \(count): Music no longer running; artwork polling stopped")
+                        return
+                    }
                     // SBElementArray is a lazy ScriptingBridge collection: use its [index]
                     // subscript (a faulting proxy element), NOT Swift's `.first`, which
                     // yields nil for it even when count > 0. Never return silently.
@@ -463,6 +469,13 @@ class ContentViewModel: ObservableObject {
         case .notPrompted: return "not prompted"
         case .denied: return "denied"
         }
+    }
+
+    /// Posts the current track and playback state for the menu bar item. The view model
+    /// is created before the app delegate starts observing, so the announcement made
+    /// during init is never received; the delegate calls this once the item exists.
+    func announceCurrentTrack() {
+        updateMenuBarText(isStopped: !isRunning || track.title.isEmpty)
     }
 
     private func updateMenuBarText(isStopped: Bool = false) {

@@ -159,7 +159,7 @@ right-click on a grip, move/controls/scrub bar).
 - I2: a plain click on a grip ran the resize begin/end cycle → resize begins lazily on the
   first drag and ends only if it began.
 
-**Deferred minors** (not fixed; candidates for a later release)
+**Deferred minors** (fixed in v1.4.0, 2026-12-07: M1–M6 and M9 directly; M7 by the macOS 27 outside-click monitor)
 - M1 Size jumps when the dominant axis flips while dragging against the diagonal.
 - M2 Tracking loop has no fallback if the system swallows the mouse-up (stays modal until the next click).
 - M3 Resize start point read from `NSEvent.mouseLocation` rather than the mouse-down event.

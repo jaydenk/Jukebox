@@ -190,6 +190,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if #available(macOS 27, *) {
             statusBarItem.expandedInterfaceDelegate = self
         }
+
+        // Show what is playing now. The view model announced it while it was being
+        // created, before this object was observing and before the item existed.
+        contentViewVM.announceCurrentTrack()
     }
 
     // MARK: - Status Bar Handlers
@@ -257,12 +261,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     private func showPopover(relativeTo button: NSStatusBarButton) {
+        // A close request can only be pending for a popover that is on screen. Clearing it
+        // here bounds the damage if popoverDidClose is ever not delivered.
+        popoverCloseRequested = false
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        NSApplication.shared.activate(ignoringOtherApps: true)
+        activateApp(keyWindow: popover.contentViewController?.view.window)
+    }
+
+    /// Makes Jukebox the active app so the surface just shown has keyboard focus.
+    ///
+    /// On macOS 27 the click that opens a surface lands in the system-owned menu bar, not
+    /// in a Jukebox window, and `activate(ignoringOtherApps:)` is then refused: the app
+    /// stays inactive. Making the surface's window key first and using the cooperative
+    /// `activate()` is accepted (both orders and both calls were tried on macOS 27.2).
+    /// Earlier systems keep the call that has always worked there.
+    private func activateApp(keyWindow: NSWindow?) {
+        if #available(macOS 27, *) {
+            keyWindow?.makeKeyAndOrderFront(nil)
+            NSApplication.shared.activate()
+        } else {
+            NSApplication.shared.activate(ignoringOtherApps: true)
+        }
     }
 
     private func closePopover() {
-        guard popover.isShown, !popoverCloseRequested else { return }
+        guard popover.isShown else {
+            popoverCloseRequested = false
+            return
+        }
+        guard !popoverCloseRequested else { return }
         popoverCloseRequested = true
         popover.performClose(nil)
     }
@@ -307,7 +334,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             positionNowPlayingWindow(relativeTo: button)
         }
         nowPlayingWindow.makeKeyAndOrderFront(nil)
-        NSApplication.shared.activate(ignoringOtherApps: true)
+        activateApp(keyWindow: nowPlayingWindow)
         contentViewVM.setSurface(.floatingWindow, visible: true)
     }
 
@@ -603,6 +630,11 @@ final class NowPlayingWindow: NSPanel {
         isOpaque = false
         hasShadow = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        // A non-opaque window lets clicks on fully transparent pixels fall through to
+        // whatever is behind it unless this is set explicitly. The transparent tips outside
+        // the rounded corners are inside the resize grips' grab areas, and a click there
+        // raised the app behind and buried this window.
+        ignoresMouseEvents = false
 
         // Resize: locked square, bounded so the album art never upscales noticeably
         aspectRatio = NSSize(width: 1, height: 1)
@@ -624,7 +656,10 @@ final class NowPlayingWindow: NSPanel {
     /// opposite corner stays fixed and the window stays square within the size bounds.
     func trackCornerResize(from corner: WindowCorner, with mouseDown: NSEvent) {
         let startFrame = frame
-        let startMouse = NSEvent.mouseLocation   // screen coordinates, same space as frame
+        // Where the press happened, not where the pointer has got to by the time this
+        // runs. Screen coordinates, the same space as frame.
+        let startMouse = convertPoint(toScreen: mouseDown.locationInWindow)
+        let bounds = screen?.visibleFrame
         // Begin lazily on the first drag: a plain click on a grip must not flash the hover
         // controls, restart the position timer or persist an unchanged frame.
         var began = false
@@ -632,7 +667,15 @@ final class NowPlayingWindow: NSPanel {
             isTrackingCornerResize = false
             if began { onCornerResizeEnded?() }
         }
-        while let event = nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+        while true {
+            // Wait in short slices so a mouse-up that never reaches this loop (swallowed by
+            // the system, or delivered elsewhere) cannot leave the app stuck here: if the
+            // button is no longer down, the drag is over.
+            let event = nextEvent(matching: [.leftMouseDragged, .leftMouseUp],
+                                  until: Date().addingTimeInterval(0.25),
+                                  inMode: .eventTracking, dequeue: true)
+            if NSEvent.pressedMouseButtons & 1 == 0 { break }
+            guard let event else { continue }
             if event.type == .leftMouseUp { break }
             if !began {
                 began = true
@@ -645,7 +688,8 @@ final class NowPlayingWindow: NSPanel {
                 corner: corner,
                 delta: CGVector(dx: mouse.x - startMouse.x, dy: mouse.y - startMouse.y),
                 minSide: Constants.NowPlaying.minWindowSize,
-                maxSide: Constants.NowPlaying.maxWindowSize)
+                maxSide: Constants.NowPlaying.maxWindowSize,
+                within: bounds)
             setFrame(newFrame, display: true)
         }
     }

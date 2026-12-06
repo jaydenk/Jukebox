@@ -137,10 +137,30 @@ struct ContentView: View {
                                 .fontWeight(.medium)
                                 .lineLimit(1)
                                 .foregroundColor(.primary.opacity(primaryOpacity2))
-                            Text("\(formatSecondsForDisplay(contentViewVM.seekerPosition)) / \(formatSecondsForDisplay(contentViewVM.trackDuration))")
+                            if contentViewVM.trackDuration > 0 {
+                                // Elapsed time, a draggable scrub bar and the track length.
+                                HStack(spacing: 8) {
+                                    Text(formatSecondsForDisplay(contentViewVM.seekerPosition))
+                                        .frame(minWidth: 30, alignment: .trailing)
+                                    ScrubBar(
+                                        fraction: seekFraction,
+                                        onScrub: { f in
+                                            contentViewVM.isScrubbing = true
+                                            contentViewVM.seekerPosition = f * contentViewVM.trackDuration
+                                        },
+                                        onCommit: { f in
+                                            contentViewVM.seek(to: f * contentViewVM.trackDuration)
+                                            contentViewVM.isScrubbing = false
+                                        },
+                                        hitHeight: 16
+                                    )
+                                    Text(formatSecondsForDisplay(contentViewVM.trackDuration))
+                                        .frame(minWidth: 30, alignment: .leading)
+                                }
                                 .foregroundColor(.primary.opacity(primaryOpacity2))
-                                .font(.subheadline)
+                                .font(.subheadline.monospacedDigit())
                                 .padding(.top, 2)
+                            }
                         }
                         .frame(width: 216, height: 68, alignment: .center)
                         .offset(y: 1)
@@ -152,6 +172,12 @@ struct ContentView: View {
                 .padding()
             }
         }
+    }
+
+    private var seekFraction: Double {
+        let duration = contentViewVM.trackDuration
+        guard duration > 0 else { return 0 }
+        return min(max(contentViewVM.seekerPosition / duration, 0), 1)
     }
 
     private var pinButton: some View {
