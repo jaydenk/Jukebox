@@ -41,6 +41,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     // Set while a performClose() is in flight so the several paths that can close the
     // popover (item click, unpin, macOS 27 session end) never double-close it.
     private var popoverCloseRequested = false
+    // macOS 27: watches for clicks outside the app while the popover's expanded interface
+    // session is open (see statusItem(_:didBegin:)).
+    private var sessionOutsideClickMonitor: Any?
     private var barAnimator: StatusBarAnimator!
     private var updaterController: SPUStandardUpdaterController!
 
@@ -239,7 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if nowPlayingPinned {
             if nowPlayingWindow.isVisible {
                 nowPlayingWindow.orderOut(nil)
-                contentViewVM.pauseTimer()
+                contentViewVM.setSurface(.floatingWindow, visible: false)
                 contentViewVM.isResizing = false   // clear any latched live-resize state
             } else {
                 showNowPlayingWindow(relativeTo: statusBarItemButton)
@@ -285,7 +288,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             }
         } else {
             nowPlayingWindow.orderOut(nil)
-            contentViewVM.pauseTimer()
+            contentViewVM.setSurface(.floatingWindow, visible: false)
             contentViewVM.isResizing = false   // clear any latched live-resize state
         }
     }
@@ -305,7 +308,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
         nowPlayingWindow.makeKeyAndOrderFront(nil)
         NSApplication.shared.activate(ignoringOtherApps: true)
-        contentViewVM.startTimer()
+        contentViewVM.setSurface(.floatingWindow, visible: true)
     }
 
     private func positionNowPlayingWindow(relativeTo button: NSStatusBarButton) {
@@ -386,8 +389,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         // Hide the transient hover overlay (and quiet position updates) during the
         // drag so the only visible content is the edge-pinned album art, which
         // tracks the resize cleanly. The overlay can't wobble if it isn't shown.
+        // The seeker poll follows isResizing (see SeekerPolling).
         contentViewVM.isResizing = true
-        contentViewVM.pauseTimer()
     }
 
     private func floatingResizeDidEnd() {
@@ -396,7 +399,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         nowPlayingWindowWidth = frame.size.width
         nowPlayingWindowHeight = frame.size.height
         contentViewVM.isResizing = false
-        contentViewVM.startTimer()
     }
 
     private func updateStatusBarText(_ text: String) {
@@ -526,6 +528,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 extension AppDelegate: NSStatusItemExpandedInterfaceDelegate {
 
     func statusItem(_ statusItem: NSStatusItem, didBegin session: NSStatusItemExpandedInterfaceSession) {
+        Log.general.debug("Status item session began (pinned=\(nowPlayingPinned))")
         guard let button = statusItem.button else {
             session.cancel()
             return
@@ -537,14 +540,47 @@ extension AppDelegate: NSStatusItemExpandedInterfaceDelegate {
             session.cancel()
             return
         }
-        // Show only. The second click on the item ends the session (below) rather than
+        // Show only. A second click on the item ends the session (below) rather than
         // re-entering here, so no toggle logic is needed on this path.
         guard !popover.isShown else { return }
+        startSessionOutsideClickMonitor()
         showPopover(relativeTo: button)
     }
 
     func statusItemDidEndExpandedInterfaceSession(_ statusItem: NSStatusItem, animated: Bool) {
+        Log.general.debug("Status item session ended")
+        stopSessionOutsideClickMonitor()
         closePopover()
+    }
+
+    // The system is meant to end the session when the item is clicked again, but on macOS
+    // 27.2 it only does so if Jukebox was already the active app when the session began.
+    // Normally it is not (an accessory app, and the click that began the session landed in
+    // the system-owned menu bar, so activation is refused), and the second click is then
+    // swallowed: no session end, no new session, no button action. The transient popover's
+    // own outside-click dismissal needs an active app too, so the popover stayed up until
+    // a neighbouring menu bar item was opened.
+    //
+    // A global monitor sees exactly the clicks delivered to other processes, which
+    // includes the system menu bar, so any such click while the session is open means the
+    // user clicked outside the popover. Cancelling the session is the route the API
+    // documents for an app-detected dismissal, and it ends through
+    // statusItemDidEndExpandedInterfaceSession like any other. Verified with the app
+    // inactive, activated after the session began and active beforehand: one end per
+    // click, no reopen.
+    private func startSessionOutsideClickMonitor() {
+        guard sessionOutsideClickMonitor == nil else { return }
+        sessionOutsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
+            self?.statusBarItem.expandedInterfaceSession?.cancel()
+        }
+    }
+
+    private func stopSessionOutsideClickMonitor() {
+        guard let monitor = sessionOutsideClickMonitor else { return }
+        NSEvent.removeMonitor(monitor)
+        sessionOutsideClickMonitor = nil
     }
 }
 

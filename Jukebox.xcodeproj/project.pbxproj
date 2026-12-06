@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		DB078AC3B9BBF99E4E079E85 /* CornerResizeGrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB0724D6B5538E4F49C0A54A /* CornerResizeGrip.swift */; };
 		DB0738C313D05D4B47BDA55E /* CornerResize.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB0710DC78C24B6041A0ADEE /* CornerResize.swift */; };
+		DB08B10000000000000000B1 /* SeekerPolling.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB08A10000000000000000A1 /* SeekerPolling.swift */; };
+		DB08B10000000000000000B2 /* RunningAppTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB08A10000000000000000A2 /* RunningAppTracker.swift */; };
 		D6A0B1032F2A000000000003 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = D6A0B1022F2A000000000002 /* Sparkle */; };
 		D6F0E4A62F16F9E300123456 /* NowPlayingCompactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6F0E4A52F16F9E300123456 /* NowPlayingCompactView.swift */; };
 		E800A8B22732811D00DBDF0E /* MenuMarqueeText.swift in Sources */ = {isa = PBXBuildFile; fileRef = E800A8B12732811D00DBDF0E /* MenuMarqueeText.swift */; };
@@ -54,6 +56,8 @@
 /* Begin PBXFileReference section */
 		DB0724D6B5538E4F49C0A54A /* CornerResizeGrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CornerResizeGrip.swift; sourceTree = "<group>"; };
 		DB0710DC78C24B6041A0ADEE /* CornerResize.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CornerResize.swift; sourceTree = "<group>"; };
+		DB08A10000000000000000A1 /* SeekerPolling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeekerPolling.swift; sourceTree = "<group>"; };
+		DB08A10000000000000000A2 /* RunningAppTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunningAppTracker.swift; sourceTree = "<group>"; };
 		D6F0E4A52F16F9E300123456 /* NowPlayingCompactView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingCompactView.swift; sourceTree = "<group>"; };
 		E800A8B12732811D00DBDF0E /* MenuMarqueeText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuMarqueeText.swift; sourceTree = "<group>"; };
 		E81CFEC127A12ED60030C448 /* Helper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Helper.swift; sourceTree = "<group>"; };
@@ -224,6 +228,8 @@
 				E81CFEC127A12ED60030C448 /* Helper.swift */,
 				DB061000000000000000A101 /* LogLine.swift */,
 				DB0710DC78C24B6041A0ADEE /* CornerResize.swift */,
+				DB08A10000000000000000A1 /* SeekerPolling.swift */,
+				DB08A10000000000000000A2 /* RunningAppTracker.swift */,
 				DB061000000000000000A102 /* LogFileWriter.swift */,
 				DB061000000000000000A103 /* TrackSourceType.swift */,
 				DB061000000000000000A104 /* DiagnosticsReport.swift */,
@@ -353,6 +359,8 @@
 				E81CFEC227A12ED60030C448 /* Helper.swift in Sources */,
 				DB061000000000000000B101 /* LogLine.swift in Sources */,
 				DB0738C313D05D4B47BDA55E /* CornerResize.swift in Sources */,
+				DB08B10000000000000000B1 /* SeekerPolling.swift in Sources */,
+				DB08B10000000000000000B2 /* RunningAppTracker.swift in Sources */,
 				DB061000000000000000B102 /* LogFileWriter.swift in Sources */,
 				DB061000000000000000B103 /* TrackSourceType.swift in Sources */,
 				DB061000000000000000B104 /* DiagnosticsReport.swift in Sources */,

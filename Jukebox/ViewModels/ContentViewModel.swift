@@ -30,6 +30,9 @@ class ContentViewModel: ObservableObject {
     // when its target is NOT running (hundreds of milliseconds per call), so asking it on
     // a timer pinned a CPU core whenever the music app was closed.
     @Published private(set) var isRunning = false
+    // Holds the music app's process once found (see RunningAppTracker for why the
+    // running-application list is not asked each time).
+    private var runningAppTracker = RunningAppTracker<NSRunningApplication>()
     
     var notification: String {
         connectedApp == .spotify ? Constants.Spotify.notification : Constants.AppleMusic.notification
@@ -40,19 +43,32 @@ class ContentViewModel: ObservableObject {
     
     // Track
     @Published var track = Track()
-    @Published var isPlaying = false
+    @Published var isPlaying = false {
+        didSet { seekerPolling.isPlaying = isPlaying }
+    }
     @Published var isLoved = false
     
     // Seeker
     @Published var trackDuration: Double = 0
     @Published var seekerPosition: Double = 0
     @Published var isScrubbing = false
-    @Published var isResizing = false
+    @Published var isResizing = false {
+        didSet { seekerPolling.isResizing = isResizing }
+    }
 
-    // Seeker position poll. Runs only while a now-playing surface (popover or floating
-    // window) is on screen; it is created stopped and owned here, not by the views.
+    // Seeker position poll. The timer is never started or stopped directly: callers
+    // record facts (which surfaces are on screen, whether a resize is in progress) in
+    // `seekerPolling`, and the timer is derived from that state by SeekerPolling. Paired
+    // start/pause calls were order-dependent: pinning from the open popover showed the
+    // floating window first and the popover's close notification then stopped the timer
+    // the window had just started.
     private var seekerTimer: Timer?
-    private let seekerInterval: TimeInterval = 0.1
+    private var seekerPolling = SeekerPollingState() {
+        didSet {
+            guard seekerPolling != oldValue else { return }
+            updateSeekerTimer()
+        }
+    }
 
     // Menu bar progress re-anchor poll (runs independently of the popover)
     private var menuBarProgressTimer: Timer?
@@ -72,7 +88,7 @@ class ContentViewModel: ObservableObject {
     deinit {
         observer?.invalidate()
         workspaceObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
-        pauseTimer()
+        seekerTimer?.invalidate()
         stopMenuBarProgressUpdates()
     }
     
@@ -150,10 +166,10 @@ class ContentViewModel: ObservableObject {
     // `terminated` is the process a terminate notification is reporting, which may still
     // be listed while that notification is delivered.
     private func refreshIsRunning(excluding terminated: NSRunningApplication? = nil) {
-        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
-        setIsRunning(apps.contains {
-            !$0.isTerminated && $0.processIdentifier != terminated?.processIdentifier
-        })
+        setIsRunning(runningAppTracker.refresh(
+            bundleID: bundleID,
+            excluding: terminated?.processIdentifier,
+            lookup: NSRunningApplication.runningApplications(withBundleIdentifier:)))
     }
 
     private func setIsRunning(_ running: Bool) {
@@ -462,8 +478,10 @@ class ContentViewModel: ObservableObject {
                 playbackState = "paused"
             }
 
-            // Query current seeker position for status bar progress indicator
-            self.getCurrentSeekerPosition()
+            // Query current seeker position for status bar progress indicator. Not when
+            // stopped: the music app posts "Stopped" as it quits, and an Apple event sent
+            // to it in that window can relaunch it.
+            if !isStopped { self.getCurrentSeekerPosition() }
 
             let trackInfo: [String: Any] = [
                 "title": title,
@@ -594,28 +612,43 @@ class ContentViewModel: ObservableObject {
         seekerPosition = seconds
     }
     
-    func startTimer() {
-        guard seekerTimer == nil else { return }
-        let timer = Timer(timeInterval: seekerInterval, repeats: true) { [weak self] _ in
+    /// Records whether a now-playing surface is on screen. The seeker poll follows from
+    /// the set of visible surfaces, so calls may arrive in any order.
+    func setSurface(_ surface: NowPlayingSurfaces, visible: Bool) {
+        if visible {
+            seekerPolling.visibleSurfaces.insert(surface)
+        } else {
+            seekerPolling.visibleSurfaces.remove(surface)
+        }
+    }
+
+    // Brings the timer in line with what SeekerPolling asks for in the current state.
+    private func updateSeekerTimer() {
+        let interval = SeekerPolling.interval(for: seekerPolling)
+        guard seekerTimer?.timeInterval != interval else { return }
+
+        seekerTimer?.invalidate()
+        seekerTimer = nil
+        Log.general.debug("Seeker poll: \(interval.map { "every \($0) s" } ?? "off")")
+
+        guard let interval else { return }
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             self?.getCurrentSeekerPosition()
         }
         RunLoop.main.add(timer, forMode: .common)
         seekerTimer = timer
     }
-    
-    func pauseTimer() {
-        seekerTimer?.invalidate()
-        seekerTimer = nil
-    }
-    
+
     @objc private func popoverIsOpening(_ notification: NSNotification) {
-        startTimer()
+        setSurface(.popover, visible: true)
         popoverIsShown = true
     }
-    
+
     @objc private func popoverIsClosing(_ notification: NSNotification) {
-        pauseTimer()
+        setSurface(.popover, visible: false)
         popoverIsShown = false
     }
     
 }
+
+extension NSRunningApplication: TrackedProcess {}

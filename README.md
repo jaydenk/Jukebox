@@ -35,6 +35,14 @@ Clicking the button next to the connect option gives you the prompt to connect t
 
 ## Changelog
 
+### Unreleased
+
+- **Popover closes on a second click** — on macOS 27 the now playing popover could stay open: clicking the menu bar item again, or clicking anywhere else, did nothing until a neighbouring menu bar item was opened. Jukebox now ends the session itself when you click outside the popover
+- **"Play something" while music is playing** — Jukebox could occasionally decide the music app had quit at the moment playback was paused or resumed, and show the empty state until the next track change. It now keeps track of the music app's process instead of re-checking the list of running apps
+- **Smooth scrub bar after pinning** — pinning from the open popover left the floating window's scrub bar updating once a second instead of ten times a second
+- **Less work while paused** — the playhead is no longer polled ten times a second while playback is paused; the once-a-second menu bar update still picks up a seek made in the music app
+- **Quitting the music app** — Jukebox no longer asks the music app for its playhead position as it shuts down, a likely cause of Spotify occasionally reopening itself a few seconds after being quit
+
 ### v1.3.6
 
 - **Idle CPU fix** — Jukebox no longer uses around a third of a CPU core while sitting in the menu bar with Spotify or Apple Music closed. A position timer ran from launch and repeatedly asked the system whether the music app was running; that state is now tracked from launch and quit notifications instead
